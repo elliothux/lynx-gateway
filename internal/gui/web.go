@@ -143,20 +143,11 @@ func StartWeb(addr, version string) (*Web, error) {
 		w.BoxLink = gateway.LazyCatURL() + "/"
 	}
 	w.srv = &http.Server{
-		Handler:           webServed(port, key, where, box, Handler(webHost{quit}, startBackend())),
+		Handler:           lynxWebServed(port, key, where, box, Handler(webHost{quit}, startBackend())),
 		ReadHeaderTimeout: 30 * time.Second,
 	}
 	go w.srv.Serve(ln)
-	// Settings' AutoRestart: magpie web runs on as the new version (#2096)
-	updates.autoRestart = func() bool {
-		if restartInto(true, false, "", true) {
-			quit()
-			return true
-		}
-		return false
-	}
-	updates.start()
-	news.start()
+	// Auto-update checks and What's New popups are disabled in Lynx Gateway.
 	return w, nil
 }
 
@@ -508,7 +499,7 @@ finally{b.disabled=false}
 // tokens copied (--bg, --card, --line, --fg, --fg-2, --accent and their
 // dark values), light or dark as the system is (jenryai on X: a server's
 // page turned away read as unstyled).
-const webTurnedAwayPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>magpie web</title>
+const webTurnedAwayPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Lynx Gateway Web</title>
 <style>
 :root{--bg:#f4f4f6;--card:#fff;--line:#e3e3e8;--fg:#1c1c21;--fg-2:#4b4b53;--accent:#4f46e5;--accent-fg:#fff;--ring:rgba(79,70,229,.22);--edge:0 0 0 1px rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.04);color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1a1e;--card:#232327;--line:#333339;--fg:#ededf1;--fg-2:#b9b9c1;--accent:#a5b4fc;--accent-fg:#14142a;--ring:rgba(165,180,252,.25);--edge:inset 0 0 0 1px rgba(255,255,255,.06)}}
@@ -532,7 +523,7 @@ button:disabled{opacity:.6;cursor:default}
 .note.err{color:#d93025}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style></head>
-<body><main><div class="brand">%s<span>magpie</span></div>
+<body><main><div class="brand">%s<span>Lynx Gateway</span></div>
 <div class="card"><h1>Sign in</h1><p class="why">%s</p>
 <form method="post" data-mount="%s" action="%s"><label for="key">Paste the key, %s:</label><input type="hidden" name="back" value="%s"><div class="row"><input type="password" id="key" name="key" autocomplete="current-password" autofocus required><button type="submit">Sign in</button></div></form>%s</div></main></body></html>`
 

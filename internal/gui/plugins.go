@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/ghtoken"
 	"github.com/yetone/magpie/internal/lazyre"
@@ -797,7 +798,9 @@ func batchPluginOp(specs []string, fn func(string) error) error {
 }
 
 func pluginRoutes(mux *http.ServeMux, w Windows) {
-	pluginCountRoutes(mux)
+	if buildflags.PluginRankings {
+		pluginCountRoutes(mux)
+	}
 	// the updates waiting for the reader, which put a dot on Plugins
 	mux.HandleFunc("GET /api/plugins/updates", func(rw http.ResponseWriter, r *http.Request) {
 		writeJSON(rw, plugin.PendingUpdates())

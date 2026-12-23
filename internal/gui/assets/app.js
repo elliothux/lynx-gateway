@@ -53,7 +53,8 @@ const gatewayHides = (v) => gatewayMode && gatewayWhy !== "no-agents" && GATEWAY
 // nav (navHides), a link opens Agents (show), Settings skips its rows.
 // boot.js says which before paint, applyFeatures after. data-feature-off is
 // there only while off: where a page says what went (bigbenniu).
-let featuresOff = new Set(window.bootPrefs?.featuresOff || []);
+const buildFlags = window.bootPrefs?.buildFlags || {};
+let featuresOff = new Set([...(window.bootPrefs?.featuresOff || []), ...(buildFlags.library === false ? ["library"] : []), ...(buildFlags.sessions === false ? ["sessions"] : [])]);
 const featureSel = () => [...featuresOff].map((id) => `[data-feature~="${id}"]`).join(",");
 const featureHides = (n) => { const sel = featureSel(); return !!sel && !!n?.closest(sel); };
 function featureStyle() {
@@ -1845,7 +1846,7 @@ function panelSeveral() {
   return (quotas || []).some((q) => q.user && !q.balance && (seen.has(q.provider) || !seen.add(q.provider)));
 }
 
-// agentsLead: above the window's list, what 「接入」 does, said once
+// agentsLead: onboarding welcome & guide disabled in Lynx Gateway
 function agentsLead(list) {
   let lead = $("#agentsLead");
   if (!lead) {
@@ -1854,30 +1855,8 @@ function agentsLead(list) {
     list.before(lead);
   }
   lead.replaceChildren();
-  // a new user's first view: the Get started card in the welcome's place,
-  // in the panel as in the window
-  const g = guideShown();
-  lead.classList.toggle("guiding", !!g);
-  if (g) {
-    lead.hidden = false;
-    lead.classList.remove("welcome");
-    lead.append(guideCard(g));
-    return;
-  }
-  const kinds = mode === "panel" ? [] : state.agents.map(connectKind);
-  // the switch is explained once, before any agent is on: after that each
-  // row's own switch says it (keshen754041 on X)
-  lead.hidden = !kinds.some((k) => k === "ok" || k === "empty") || state.agents.some((a) => a.wired);
-  if (lead.hidden) return;
-  lead.classList.add("welcome");
-  lead.append(el("b", "ag-lead-h", t("Let your agents use the models you set up in magpie")));
-  lead.append(el("p", "", t("Switch an agent on and your models show up as the magpie provider in its own model list, to change in the agent. Or pick a model right here: the agent is connected and starts on it. Switch it off and it goes back to how it was.")));
-  if (!anyMagpieModels()) {
-    const add = el("button", "text primary", t("Add a provider"));
-    add.type = "button";
-    add.onclick = () => addProviderFromAgents();
-    lead.append(add);
-  }
+  lead.classList.remove("guiding", "welcome");
+  lead.hidden = true;
 }
 
 // ---------- Get started (wangye1644294 on X): three steps, each ticked from what is so ----------
@@ -1898,14 +1877,9 @@ const GUIDE_CHIPS = 6; // agents named on the card; the rest are in the list und
 let guideGroups = null, guideGroupsFor = null, guideGroupsBusy = false;
 let guideBusy = ""; // what the card is doing: "hide", "template", an agent's id
 
-// guideShown: the steps' state when the card is to be shown, else null
+// guideShown: onboarding guide disabled in Lynx Gateway
 function guideShown() {
-  if (gatewayMode || !state || state.settings?.guideHidden) return null;
-  const source = (state.served || 0) > 0 || anyMagpieModels();
-  const agent = state.agents.some((a) => a.wired);
-  if (source && agent) return null;
-  const own = guideGroups?.groups?.filter((x) => !x.auto) || [];
-  return { source, agent, routing: own.length > 0, own };
+  return null;
 }
 
 function guideStep(n, done, title, say) {
@@ -4605,114 +4579,8 @@ for (const k of "pointerdown keydown input wheel".split(" ")) addEventListener(k
 // release lights it through that).
 
 async function renderUpdateBadge() {
-  const b = $("#update"), label = b.querySelector("span");
-  const u = await api(updatePath("update")).catch(() => null);
-  if (servedAnew(u)) return;
-  if (u) updateLast = u, u.at = Date.now();
-  const following = !!u && (u.updating || u.waiting && ["checking", "downloading"].includes(u.state));
-  if (b.dataset.following && !following) { delete b.dataset.following; b.classList.remove("busy"); }
-  // pulling: a click is downloading it again, and restarts once it's in
-  const pulling = !!u && !!b.dataset.pulling && ["checking", "downloading", "ready"].includes(u.state);
-  if (b.dataset.pulling && !pulling) {
-    delete b.dataset.pulling;
-    b.classList.remove("busy");
-  }
-  // a package manager's magpie: Settings names its command, no pill
-  const on = following || pulling || (!!u && !u.quiet && !updatePillOff(u.latest) && (u.state === "ready" || (u.state === "available" && !u.packaged) || u.state === "found" || (u.state === "error" && u.retry)));
-  if (b.hidden !== !on) b.hidden = !on;
-  if (!on) return;
-  const hide = $("#updateHide");
-  hide.setAttribute("aria-label", t("Hide for 3 days"));
-  hide.onclick = b.oncontextmenu = (e) => {
-    e.preventDefault();
-    skipUpdate(u.latest);
-  };
-  const restart = async () => {
-    b.classList.add("busy");
-    label.textContent = t("Updating…");
-    // an answer means it didn't: the password prompt dismissed, the swap
-    // failed, or a newer version is out and downloading first (dawnmarch7429)
-    const a = await api("update/install", installFrom()).catch(() => ({}));
-    if (!a) return backAsNew(u.current);
-    if (a) {
-      if (["checking", "downloading"].includes(a.state)) b.dataset.pulling = "1";
-      else b.classList.remove("busy");
-      if (a.waiting) b.dataset.armed = String(Date.now());
-      renderUpdateBadge();
-    }
-  };
-  if (following) {
-    b.dataset.following = "1";
-    b.classList.add("busy"); b.onclick = null;
-    b.title = label.textContent = u.state === "checking" ? t("Checking for updates…") : u.state === "downloading" ? downloadingText(u) : t("Updating…");
-    setTimeout(renderUpdateBadge, 700);
-    return;
-  }
-  // asks: a click on a found version (#2296) downloaded it, and the notes
-  // come before its restart as for one downloaded already (噜噜噜~ on
-  // Discord); a restart asked already, then downloading a newer one, isn't
-  // asked again
-  let asks = false;
-  if (pulling && u.state === "ready") {
-    asks = b.dataset.pulling === "ask" && !u.error;
-    delete b.dataset.pulling;
-    // the click's restart, armed in the app while the feed was asked or
-    // the newer version downloaded, is made there: shown as waiting
-    if (!u.waiting && !asks) return restart();
-    b.classList.remove("busy");
-  } else if (pulling) {
-    b.title = label.textContent = downloadingText(u);
-    setTimeout(renderUpdateBadge, 700);
-    return;
-  }
-  if (b.classList.contains("busy")) return;
-  // a restart waiting for the gateway to be idle (#577): a click restarts
-  // at once; one just after the click that armed it is taken as a double
-  // click, not as "now"
-  if (u.state === "ready" && u.waiting) {
-    label.textContent = t("Waiting to update");
-    const a = { v: u.latest, busy: updateBusyText(u.busy, u.using) || "…" }, w = updateWaitWhy(u);
-    // with nothing in flight: the click restarts, and the window in use, if it is, is what holds it
-    b.title = !w ? t("Restart to update to {v}", a) + (u.using ? " · " + a.busy : "") : t(w < 2 ? "magpie restarts to update to {v} once the replies through a Claude subscription have finished: {busy}. Other requests carry on across the restart. Click to restart now." : "magpie restarts to update to {v} once the agents' requests through the gateway have finished: {busy}. Click to restart now.", a);
-    b.onclick = () => {
-      if (Date.now() - (+b.dataset.armed || 0) < 1500) return;
-      b.classList.add("busy");
-      label.textContent = t("Restarting…");
-      api("update/install", { ...installFrom(), when: "now" }).then((a) => {
-        if (!a) return backAsNew(u.current);
-        b.classList.remove("busy");
-        renderUpdateBadge();
-      }, () => backAsNew(u.current));
-    };
-    clearTimeout(b.waitPoll);
-    b.waitPoll = setTimeout(() => {
-      api(updatePath("update")).then(() => renderUpdateBadge(), () => backAsNew(u.current));
-    }, 1500);
-    return;
-  }
-  // a swap that failed says so where it was clicked, not only in the tooltip
-  label.textContent = u.state === "ready" && u.error ? t("Update failed") : t("Update");
-  b.title = u.state === "ready" ? t("Restart to update to {v}", { v: u.latest })
-    : u.state === "error" ? t("Couldn't download {v}", { v: u.latest }) + " · " + t("Click to try again")
-    : u.state === "found" ? t("{v} is out", { v: u.latest }) + (u.size ? " · " + t("{done} MB", { done: (u.size / 1e6).toFixed(1) }) : "") + " · " + t("Click to download and restart")
-    : u.stuck ? updateStuck(u) + " " + t("Click to open the download page.")
-    : t("{v} is out", { v: u.latest });
-  if (u.error) b.title += "\n" + u.error;
-  b.onclick = () => {
-    // what changed is shown first, and a click there restarts (#844); one
-    // that failed restarts again at once
-    if (u.state === "ready") return u.error ? restart() : confirmUpdate(u, restart, b);
-    // found (#2296) or failed: a click downloads it, and restarts once it's in
-    if (u.state === "error" || u.state === "found") {
-      b.dataset.pulling = "ask";
-      b.classList.add("busy");
-      label.textContent = t("Downloading…");
-      return api("update/install", {}).then(renderUpdateBadge, renderUpdateBadge);
-    }
-    if (web && u.url) return window.open(u.url, "_blank", "noopener");
-    api("update/install", {}).catch(() => {});
-  };
-  if (asks) confirmUpdate(u, restart, b, true);
+  const b = $("#update");
+  if (b) b.hidden = true;
 }
 
 // downloadingText: the pill's percent (none for an unknown size, inaction on
@@ -4797,13 +4665,7 @@ function cliBehindOnce() {
 let configBlockedAsked = false;
 const configBlockedAsk = (p) => mode !== "panel" && p && import("./cfgblocked.js").then(() => window.cfgBlockedAsk(p));
 async function whatsNewOnce() {
-  if (whatsNewAsked || mode === "panel" || document.hidden || !$("#modal").hidden) return;
   whatsNewAsked = true;
-  const w = await api(updatePath("whatsnew")).catch(() => null);
-  // something else opened meanwhile: the notes wait for the next load
-  if (!w?.show || !w.releases?.length || !$("#modal").hidden) { if (w?.show) whatsNewAsked = false; return; }
-  api("whatsnew/seen", {}).catch(() => {});
-  showWhatsNew(w.releases, true, { total: w.total });
 }
 
 // openWhatsNew: Settings' way back to the notes, up to the waiting update;
@@ -7372,7 +7234,7 @@ function renderAdd() {
     // partners pay to be listed first, under a heading that says so; who
     // they are comes from usemagpie.ai (internal/provider/partners.go), and
     // each may name the languages it is shown in
-    const partners = providers.presets.filter((p) => p.kind === "partner" && partnerShown(p) && (hit(p) || partnerNote(p).toLowerCase().includes(f)));
+    const partners = buildFlags.partners === false ? [] : providers.presets.filter((p) => p.kind === "partner" && partnerShown(p) && (hit(p) || partnerNote(p).toLowerCase().includes(f)));
     if (partners.length) {
       any = true;
       const grid = section("Partners", "magpie's sponsors");
@@ -7645,6 +7507,7 @@ function countPartner(what, ids) {
 // and a still one on Providers in the nav, as Plugins has for an update
 // (yetone: 侧边栏…不要太打扰用户)
 function markNewPartners() {
+  if (buildFlags.partners === false) return;
   const list = providers || providersEarly?.got;
   const fresh = adding ? [] : (list?.presets || []).filter((p) => p.kind === "partner" && p.new && !p.added && partnerShown(p));
   const title = fresh.length ? t("New in Partners: {names}", { names: fresh.map((p) => p.name).join(", ") }) : "";
@@ -20082,8 +19945,8 @@ function renderSettings() {
   modDraw("drawLook", () => import("./appearance.js"), () => drawLook(s, keep));
   renderLangPick(s, keep);
   // magpie web's gateway mode switch, drawn by gatewaymodepref.js
-  $("#gatewayModeRow").hidden = !web;
-  if (web) modDraw("renderGatewayMode", () => import("./gatewaymodepref.js"), () => renderGatewayMode(s));
+  $("#gatewayModeRow").hidden = !web || buildFlags.forceGatewayMode === true;
+  if (web && buildFlags.forceGatewayMode !== true) modDraw("renderGatewayMode", () => import("./gatewaymodepref.js"), () => renderGatewayMode(s));
   // Network and sharing's Advanced: what this magpie is called
   modDraw("instanceName", () => import("./instancename.js"), () => instanceName(s, keep));
   modDraw("renderNavPages", () => import("./navpages.js"), () => renderNavPages());
@@ -20109,6 +19972,7 @@ function renderSettings() {
   // the display kept on too (#975)
   // its line says what it does, index.html's data-on or data-display;
   // data-en keeps it on a language change
+  $("#keepAwakeRow").hidden = buildFlags.keepAwake === false;
   const awakeSub = $("#keepAwakeRow .sub"), aw = awakeSub.dataset;
   aw.en = aw[s.keepAwake && s.keepAwakeDisplay ? "display" : "on"];
   awakeSub.textContent = t(aw.en);
@@ -20221,63 +20085,7 @@ function renderSettings() {
     box.append(r);
     return r;
   };
-  renderUpdate(row(t("Version"), "", s.version));
-  // what changed in this version, and in one waiting; a build from source
-  // has no notes
-  if (/^v?\d+\.\d+\.\d+$/.test(s.version || "")) {
-    const notes = el("button", "text", t("Open"));
-    notes.onclick = () => openWhatsNew(notes);
-    row(t("What's new"), t("The release notes since the last update"), "", notes).classList.add("whatsnew-row");
-    // when they open by themselves (humorce on Discord), drawn by
-    // whatsnew.js so it weighs nothing on the core
-    const pick = el("button", "sess-pick pref-pick");
-    menuOpener(pick);
-    row(t("When to show what's new"), "", "", pick).classList.add("whatsnew-auto-row");
-    modDraw("wnWhenPick", notesJS, () => pick.isConnected && wnWhenPick(pick, s, keep), statusErr);
-  }
-  // the header's Update pill, kept away for good or for one version; the
-  // version row above still says what is out and offers it
-  const pill = row(t("Update button"), t("Shows in the header when a newer magpie is out"),
-    "", segs([["off", t("Off")], ["on", t("On")]], s.noUpdatePill ? "off" : "on", (v) => savePrefs({ ...keep, noUpdatePill: v === "off" }).then(renderUpdateBadge)));
-  pill.classList.add("update-pill-row");
-  // hidden by its × for 3 days: updatesource.js's pillQuiet says so
-  // whether magpie asks for a newer version by itself, and how often;
-  // off, only the version row's Check asks (#472)
-  row(t("Automatic updates"), t("Checks for a newer magpie by itself"),
-    "", segsOO(!s.noAutoUpdate, (v) => savePrefs({ ...keep, noAutoUpdate: !v }))).classList.add("update-auto-row");
-  // kept in place while off, dimmed, its height the same (a row or a line
-  // taken away would shorten the page under the click), for when they are
-  // turned on again
-  row(t("Update check interval"), s.noAutoUpdate ? t("While automatic updates are on") : t("How often magpie looks for a newer version"), "",
-    segs(UPDATE_EVERY.map((m) => [m, m < 60 ? t("{n} min", { n: m }) : t("{n} h", { n: m / 60 })]), s.updateEvery || 360,
-      (updateEvery) => savePrefs({ ...keep, updateEvery }))).classList.add("update-every-row", ...(s.noAutoUpdate ? ["off"] : []));
-  // which versions an update offers (ssharpcc on X): every one as it comes
-  // out; Daily, one a day that passed its tests (fishmagic80 on X); or
-  // Stable, one a week; urgent ones at once on both, chosen by the update
-  // feed. It holds for the version row's Check too, so it stays lit with
-  // automatic updates off.
-  const uc = ["stable", "daily"].includes(s.updateChannel) ? s.updateChannel : "every";
-  // pointed at, each channel says its own words (coldin04 on X)
-  const ucSay = [t("Every version as soon as it is out"), t("One version a day, the newest that passed its tests, and urgent fixes at once. What's new lists every change since yours"), t("One version a week, out for three days first, and urgent fixes at once. What's new lists every change since yours")];
-  row(t("Update channel"), ucSay[{ daily: 1, stable: 2 }[uc] | 0], "",
-    segsSay(segs([["every", t("Every version")], ["daily", t("Daily")], ["stable", t("Stable")]], uc,
-      (v) => savePrefs({ ...keep, updateChannel: v === "every" ? "" : v })), ucSay)).classList.add("update-channel-row");
-  // whether a newer version found is downloaded at once, or only said to
-  // be out and downloaded on a click (#2296): a metered network or a
-  // proxy billed by traffic. It holds for the version row's Check too.
-  const dlSay = [t("Off: a newer version is only shown, with its size; it downloads when you click Download update. For metered networks and proxies billed by traffic"), t("Downloads a newer version by itself, at most once a day, and an urgent fix at once. Turn off on a metered network or a proxy billed by traffic")];
-  row(t("Download updates automatically"), dlSay[+!s.noAutoDownload], "",
-    segsSay(segsOO(!s.noAutoDownload, (v) => savePrefs({ ...keep, noAutoDownload: !v })), dlSay)).classList.add("update-download-row");
-  row(t("Restart automatically"), s.noAutoUpdate ? t("While automatic updates are on") : t("Once an update is downloaded, restarts into it without cutting off an agent's request"), "",
-    segsOO(s.autoRestart, (v) => savePrefs({ ...keep, autoRestart: v }))).classList.add("update-restart-row", ...(s.noAutoUpdate ? ["off"] : []));
-  const mr = row(t("Download source"), "", "");
-  // beside Download source, both where an update comes from (WeltAn_X on X)
-  const src = el("button", "sess-pick pref-pick");
-  Object.assign(src, { type: "button", id: "updateSourcePick" });
-  menuOpener(src);
-  row(t("Update source"), "", "", src).id = "updateSourceRow";
-  // and, in a container, the update webhook under Advanced (updatehook.js)
-  modDraw("renderUpdateMirror", () => import("./updatesource.js"), () => src.isConnected && (renderUpdateMirror(mr, s), updateSourcePick(s, keep), pillQuiet(pill, s), hookFold(about, s)), statusErr);
+  row(t("Version"), "", s.version);
   about.append((box = el("div", "list prefs")));
   const open = el("button", "text", t("Open"));
   open.onclick = () => api("settings/reveal", {}).catch(statusErr);
@@ -20309,34 +20117,6 @@ function renderSettings() {
     const who = self.pubWho?.(s) || t("Public address");
     row(who, t("MAGPIE_PUBLIC_URL: where other computers reach the gateway, with a gateway key"), s.publicURL, copyBtn(s.publicURL, who)).id = "publicURLRow";
   }
-  const site = el("button", "text", t("Open"));
-  site.onclick = () => api("open", { url: "https://usemagpie.ai" }).catch(() => {});
-  row(t("Website"), t("downloads, docs and what's new"), "usemagpie.ai", site);
-  const lic = el("button", "text", t("View"));
-  lic.onclick = showNotices;
-  row(t("Open-source licenses"), t("the notices of the code and data magpie is built with"), "", lic);
-  const join = el("button", "discord");
-  join.innerHTML = DISCORD_SVG;
-  join.append(el("span", "", t("Join Discord")));
-  join.title = "discord.gg/vGSnD3ZKQF";
-  join.onclick = () => api("open", { url: "https://discord.gg/vGSnD3ZKQF" }).catch(() => {});
-  // issues and the code are on GitHub, for those who'd rather not use Discord
-  const repo = el("button", "github");
-  repo.innerHTML = GITHUB_SVG;
-  repo.append(el("span", "", "GitHub"));
-  repo.title = "github.com/yetone/magpie";
-  repo.onclick = () => api("open", { url: "https://github.com/yetone/magpie" }).catch(() => {});
-  row(t("Community"), t("questions, ideas and feedback, on Discord or GitHub"), "", join, repo);
-  // the facts that help a fix, copied (never put in the link), then the
-  // feedback post on X, to reply to there (River_WLan on X)
-  const report = el("button", "text", t("Open"));
-  report.onclick = async () => {
-    const f = await fetch("api/feedback?surface=" + (web ? "browser" : "app")).then((r) => r.ok ? r.json() : null).catch(() => null);
-    if (!f) return status(t("Couldn't read the details to copy"), "err");
-    await copy(f.text, "", report, t("Details copied. Paste them in your reply"));
-    api("open", { url: f.url }).catch(statusErr);
-  };
-  row(t("Report a problem"), "", "", report);
   // magpie uninstall, from the app (Jevik_AI on X deleted magpie's folders
   // by hand and Codex kept pointing at a gateway that was gone). Never in a
   // browser: magpie web would be taken off the computer serving the page.
@@ -21075,6 +20855,7 @@ function renderAgentPrefs() {
   $("#codexAgentsV1Segs").replaceChildren(segs([["off", t("Off")], ["on", t("On")]], s.codexAgentsV1 ? "on" : "off", (v) =>
     writingPrefs(api("settings/codex-agents-v1", { on: v === "on" })).then((ns) => { prefs = ns; renderSettings(); if (ns.notice) status(tNotice(ns.notice), "warn", 9000); }).catch(settingsErr)));
   // Long conversations (X: Chen; #876)
+  $("#fullContextRow").hidden = buildFlags.forceDefaultWindow === true;
   const setCompact = (body) => prefWrite(api("settings/full-context", body));
   const at = contextsText({ "*": s.compactAt || 272000 });
   // Default window: each model's listed window, not the most it takes
@@ -21123,7 +20904,8 @@ function renderAgentPrefLinks() {
   homeAgentPrefRows();
   // Long conversations stays in Settings with no agent here to hold it (Linka)
   const loose = $("#fullContextRow");
-  if (!state.agents.some((a) => agentPrefsOf(a)?.includes(loose.id))) box.before(loose);
+  loose.hidden = buildFlags.forceDefaultWindow === true;
+  if (buildFlags.forceDefaultWindow !== true && !state.agents.some((a) => agentPrefsOf(a)?.includes(loose.id))) box.before(loose);
   else if (loose.parentElement === box.parentElement) $("#agentPrefRows").append(loose);
   for (const r of agentPrefRowEls) {
     const agents = state.agents.filter((a) => agentPrefsOf(a)?.includes(r.id) && !a.id.includes("@wsl:"));
@@ -21490,18 +21272,20 @@ function renderRedact(s, keep) {
   // gateway mode off unless turned on here (TuChuan9527 on X)
   rowIn(share, t("Show request content"), t("What the last requests said, on the Routing and Gateway pages, kept in memory only. Off, magpie keeps none of it"),
     onOff(!s.requestTextHidden, (on) => savePrefs({ ...keep, hideRequestText: !on, showRequestText: on }))).id = "hideRequestTextRow";
-  rowIn(share, t("Turn off telemetry for all agents"), t("Over each agent's own Telemetry switch, an agent found later too"),
-    onOff(s.agentTelemetryOff, (off) => writingPrefs(api("settings/agent-telemetry", { off })).then((ns) => {
-      prefs = state.settings = ns;
-      // as an agent's own switch says (telemetryRow): read when it starts
-      status(ns.refused || t("Takes effect when each agent next starts"), ns.refused ? "err" : "ok");
-      renderSettings();
-      refreshAfterSync();
-    }, settingsErr))).id = "agentTelemetryAllRow";
-  rowIn(share, t("Count me as a user"), t("Once a day, a random id for this computer with magpie's version and system"),
-    onOff(!s.noStats, (on) => savePrefs({ ...keep, noStats: !on })));
-  if (!s.noStats) rowIn(share, t("Share the agents, providers, models and plugins I use"), t("With it, by magpie's own ids: which and how many (your own provider is “custom”), and Plugins page and partner counts. To usemagpie.ai: which of Discover's plugins and market MCP servers are here, and shared groups, rules and instructions you imported. No names, addresses, accounts, keys or usage"),
-    onOff(!s.noUsageStats, (on) => savePrefs({ ...keep, noUsageStats: !on })));
+  if (buildFlags.telemetry !== false) {
+    rowIn(share, t("Turn off telemetry for all agents"), t("Over each agent's own Telemetry switch, an agent found later too"),
+      onOff(s.agentTelemetryOff, (off) => writingPrefs(api("settings/agent-telemetry", { off })).then((ns) => {
+        prefs = state.settings = ns;
+        // as an agent's own switch says (telemetryRow): read when it starts
+        status(ns.refused || t("Takes effect when each agent next starts"), ns.refused ? "err" : "ok");
+        renderSettings();
+        refreshAfterSync();
+      }, settingsErr))).id = "agentTelemetryAllRow";
+    rowIn(share, t("Count me as a user"), t("Once a day, a random id for this computer with magpie's version and system"),
+      onOff(!s.noStats, (on) => savePrefs({ ...keep, noStats: !on })));
+    if (!s.noStats) rowIn(share, t("Share the agents, providers, models and plugins I use"), t("With it, by magpie's own ids: which and how many (your own provider is “custom”), and Plugins page and partner counts. To usemagpie.ai: which of Discover's plugins and market MCP servers are here, and shared groups, rules and instructions you imported. No names, addresses, accounts, keys or usage"),
+      onOff(!s.noUsageStats, (on) => savePrefs({ ...keep, noUsageStats: !on })));
+  }
   if (!featureHides($('#nav button[data-view="masking"]'))) {
     const open = el("button", "", t("Open"));
     open.type = "button";
@@ -22456,6 +22240,7 @@ addEventListener("scroll", () => import("./scrollends.js"), { capture: true, pas
 
 let settingsLoad = Promise.resolve(); // show()'s read of Settings, for openSettingsAt
 async function show(v) {
+  if (v === "sessions" || v === "artifacts" || (buildFlags.library === false && v === "library")) v = gatewayMode ? "providers" : "agents";
   const jump = jumpNext;
   jumpNext = false;
   // a built-in page a plugin's page replaces (magpie.page.replaces) opens that
@@ -22585,6 +22370,8 @@ function applyFeatures(list) {
   if (!Array.isArray(list)) return;
   for (const f of list) if (f.schema) magpie.configure(f.id, f.config);
   const off = new Set(list.filter((f) => !f.on).map((f) => f.id));
+  if (buildFlags.library === false) off.add("library");
+  if (buildFlags.sessions === false) off.add("sessions");
   if (off.size === featuresOff.size && [...off].every((id) => featuresOff.has(id))) return;
   featuresOff = off;
   featureStyle();
@@ -22893,9 +22680,10 @@ if (mode === "window" && window.bootPrefs?.pin && !web) {
 // when the pointer comes over it.
 function wag() {
   const logo = document.querySelector(".brand .logo");
-  if (!logo || logo.classList.contains("wag") || calm()) return;
+  const tail = logo?.querySelector(".tail");
+  if (!tail || logo.classList.contains("wag") || calm()) return;
   logo.classList.add("wag");
-  logo.querySelector(".tail").addEventListener("animationend", () => logo.classList.remove("wag"), { once: true });
+  tail.addEventListener("animationend", () => logo.classList.remove("wag"), { once: true });
 }
 document.querySelector(".brand")?.addEventListener("mouseenter", wag);
 setTimeout(wag, 250);

@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/uilang"
@@ -16,7 +17,7 @@ var trayZh = map[string]string{
 	"Version %s":                           "版本 %s",
 	"Restart to Update":                    "重启以更新",
 	"Restart to Update to %s":              "重启以更新到 %s",
-	"Quit magpie":                          "退出 magpie",
+	"Quit Lynx Gateway":                    "退出 Lynx Gateway",
 	"Restart Now to Update":                "立即重启以更新",
 	"Restart Now to Update (%d in flight)": "立即重启以更新（%d 个进行中）",
 	// the gateway paused from the menu (gatewaypause.go)
@@ -60,7 +61,7 @@ var trayZhTW = map[string]string{
 	"Version %s":                           "版本 %s",
 	"Restart to Update":                    "重新啟動以更新",
 	"Restart to Update to %s":              "重新啟動以更新到 %s",
-	"Quit magpie":                          "結束 magpie",
+	"Quit Lynx Gateway":                    "結束 Lynx Gateway",
 	"Restart Now to Update":                "立即重新啟動以更新",
 	"Restart Now to Update (%d in flight)": "立即重新啟動以更新（%d 個進行中）",
 	// the gateway paused from the menu (gatewaypause.go)
@@ -104,7 +105,7 @@ var trayJa = map[string]string{
 	"Version %s":                           "バージョン %s",
 	"Restart to Update":                    "再起動してアップデート",
 	"Restart to Update to %s":              "再起動して %s にアップデート",
-	"Quit magpie":                          "magpie を終了",
+	"Quit Lynx Gateway":                    "Lynx Gateway を終了",
 	"Restart Now to Update":                "今すぐ再起動してアップデート",
 	"Restart Now to Update (%d in flight)": "今すぐ再起動してアップデート（%d 件処理中）",
 	// the gateway paused from the menu (gatewaypause.go)
@@ -148,7 +149,7 @@ var trayDe = map[string]string{
 	"Version %s":                           "Version %s",
 	"Restart to Update":                    "Zum Aktualisieren neu starten",
 	"Restart to Update to %s":              "Zum Aktualisieren auf %s neu starten",
-	"Quit magpie":                          "magpie beenden",
+	"Quit Lynx Gateway":                    "Lynx Gateway beenden",
 	"Restart Now to Update":                "Jetzt neu starten und aktualisieren",
 	"Restart Now to Update (%d in flight)": "Jetzt neu starten und aktualisieren (%d laufend)",
 	// the gateway paused from the menu (gatewaypause.go)
@@ -192,7 +193,7 @@ var trayKo = map[string]string{
 	"Version %s":                           "버전 %s",
 	"Restart to Update":                    "재시작하여 업데이트",
 	"Restart to Update to %s":              "재시작하여 %s 버전으로 업데이트",
-	"Quit magpie":                          "magpie 종료",
+	"Quit Lynx Gateway":                    "Lynx Gateway 종료",
 	"Restart Now to Update":                "지금 재시작하여 업데이트",
 	"Restart Now to Update (%d in flight)": "지금 재시작하여 업데이트 (%d개 진행 중)",
 	// the gateway paused from the menu (gatewaypause.go)
@@ -262,10 +263,10 @@ func trayText(lang, key string, args ...any) string {
 	if s, ok := trayWords[lang][key]; ok {
 		key = s
 	}
-	if len(args) == 0 {
-		return key
+	if len(args) > 0 {
+		key = fmt.Sprintf(key, args...)
 	}
-	return fmt.Sprintf(key, args...)
+	return strings.NewReplacer("Magpie", "Lynx Gateway", "magpie", "Lynx Gateway").Replace(key)
 }
 
 // trayLabels are the tray menu's lines: open, pause (the gateway's, or
@@ -281,7 +282,7 @@ func trayMenuLabels(lang, version, update string, paused bool) trayLabels {
 		version: trayText(lang, "Version %s", version),
 		// no update waiting: magpie restarts as it is (restart.go)
 		restart: trayText(lang, "Restart magpie"),
-		quit:    trayText(lang, "Quit magpie"),
+		quit:    trayText(lang, "Quit Lynx Gateway"),
 	}
 	if update != "" {
 		l.restart = trayText(lang, "Restart to Update to %s", update)

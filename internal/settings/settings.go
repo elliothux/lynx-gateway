@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/appdir"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/capre"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/edit"
@@ -2753,7 +2754,7 @@ var defaultSharedBase = sync.OnceValue(func() struct {
 	s       Settings
 	hasRefs bool
 } {
-	s := Settings{DockSettled: true}.normal()
+	s := Settings{DockSettled: true, ChinaMirror: buildflags.ChinaMirrorDefault}.normal()
 	return struct {
 		s       Settings
 		hasRefs bool
@@ -2955,7 +2956,7 @@ func parse(b []byte) (Settings, error) {
 		return s.clone().normal(), nil
 	}
 	parsed.Unlock()
-	var s Settings
+	s := Settings{ChinaMirror: buildflags.ChinaMirrorDefault}
 	var err error
 	parses.Add(1)
 	perr := json.Unmarshal(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")), &s)
@@ -3023,7 +3024,7 @@ func CheckProxy(p string) error {
 
 // DefaultPort is the gateway's port unless Settings or MAGPIE_ADDR say
 // another.
-const DefaultPort = 3425
+const DefaultPort = 13425
 
 // CheckPort says what is wrong with a port for the gateway: one from 1024
 // to 65535 (below that a system wants an administrator to listen on it),
@@ -3963,6 +3964,19 @@ func saveOwn(s Settings, recording, reads bool) error {
 }
 
 func (s Settings) normal() Settings {
+	if !buildflags.KeepAwake {
+		s.KeepAwake, s.KeepAwakeDisplay = false, false
+	}
+	if buildflags.ForceGatewayMode {
+		s.GatewayMode = "on"
+	}
+	if buildflags.ForceDefaultWindow {
+		s.FullContext, s.DefaultWindow, s.CompactAt = true, true, 0
+		s.AgentCompacts = nil
+	}
+	if !buildflags.Telemetry {
+		s.NoStats, s.NoUsageStats, s.AgentTelemetryOff = true, true, true
+	}
 	s.Name = CleanName(s.Name)
 	s.ClaudeWaysOut = cleanWaysOut(s.ClaudeWaysOut)
 	if s.Theme == "" {

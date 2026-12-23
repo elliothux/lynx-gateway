@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/gatewaymode"
 	"github.com/yetone/magpie/internal/library"
@@ -89,6 +90,10 @@ var (
 // | ""} sets Settings' choice, "" leaving it to magpie again.
 func gatewayModeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/settings/gateway-mode", func(rw http.ResponseWriter, r *http.Request) {
+		if buildflags.ForceGatewayMode {
+			http.Error(rw, "gateway mode is locked on by build configuration", http.StatusForbidden)
+			return
+		}
 		var in struct {
 			Mode string `json:"mode"`
 		}

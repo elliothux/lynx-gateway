@@ -32,7 +32,6 @@ import (
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/shortcut"
-	"github.com/yetone/magpie/internal/stats"
 	"github.com/yetone/magpie/internal/update"
 	"github.com/yetone/magpie/internal/webview2env"
 )
@@ -230,7 +229,7 @@ func (h *host) ChooseFolder(title string) (string, error) {
 
 // panelTitle names the panel for Hyprland's rule, which places it, and
 // for niri and Umbriel, which find it by it (the main window is "magpie")
-const panelTitle = "magpie panel"
+const panelTitle = "Lynx Gateway panel"
 
 // FitPanel grows or shrinks the panel to its content and keeps it anchored
 // under the tray icon; a shown panel glides there when g says how. height
@@ -442,7 +441,7 @@ func Run(version string, showMain bool, link string) error {
 	// the app has started (applyZoom)
 	h.textSize.Store(int64(settings.Shared().TextSize))
 	zoom := h.zoom()
-	go stats.Run(version, "app")
+	// Telemetry and auto-updates are disabled in Lynx Gateway.
 	handler := devShell(h)
 	ownPage := handler == nil
 	var gw *gateway.Server
@@ -466,8 +465,8 @@ func Run(version string, showMain bool, link string) error {
 		// second launch); it hands its arguments to the running one and quits.
 		// The Mac sends the link to the running app itself.
 		SingleInstance: singleInstance(h),
-		Name:           "magpie",
-		Description:    "one place to pick every agent's model",
+		Name:           "Lynx Gateway",
+		Description:    "Lynx Cognition Model Gateway",
 		Icon:           appIconFor(),
 		Assets:         application.AssetOptions{Handler: ownWindow(handler)},
 		Mac:            application.MacOptions{ActivationPolicy: policy},
@@ -496,7 +495,6 @@ func Run(version string, showMain bool, link string) error {
 				return
 			}
 			finishAgentRoutesOnQuit()
-			updates.install(false)
 		},
 		// Wails exits on some webview errors; say why before it does.
 		ErrorHandler: func(err error) {
@@ -524,11 +522,7 @@ func Run(version string, showMain bool, link string) error {
 		appMenu := application.DefaultApplicationMenu()
 		help := appMenu.FindByRole(application.HelpMenu).GetSubmenu()
 		help.Clear()
-		help.Add("Learn More").OnClick(func(*application.Context) { _ = h.OpenURL("https://usemagpie.ai") })
-		// Command-Q asks first while agents are connected (quitask.go). The
-		// role's item sends terminate:, which logging out and shutting down
-		// send too, so it is replaced rather than the app's ShouldQuit set
-		appQuit = askingQuit(appMenu, trayText(trayLang(settings.Shared().Lang, systemLang), "Quit magpie"), func() { go h.AskQuit() })
+		appQuit = askingQuit(appMenu, trayText(trayLang(settings.Shared().Lang, systemLang), "Quit Lynx Gateway"), func() { go h.AskQuit() })
 		h.app.Menu.Set(appMenu)
 	}
 	if Started != nil {
@@ -649,8 +643,7 @@ func Run(version string, showMain bool, link string) error {
 		}
 		return false
 	}
-	updates.start()
-	news.start()
+	// Auto-update checks and What's New popups are disabled in Lynx Gateway.
 	// the library written into the agents again, once: one installed or
 	// updated since (or an edit by hand) gets it without a visit to the page
 	go func() {
@@ -680,10 +673,10 @@ func Run(version string, showMain bool, link string) error {
 	if runtime.GOOS == "linux" {
 		// set before the tray starts, it is the item's id too, which
 		// Omarchy's bar pins it by (Wails calls it "Wails" otherwise)
-		h.tray.SetLabel("magpie")
+		h.tray.SetLabel("Lynx Gateway")
 		go dropTrayName()
 	}
-	h.tray.SetTooltip("magpie")
+	h.tray.SetTooltip("Lynx Gateway")
 	if icon, template := trayIconFor(runtime.GOOS, traySchemeLight()); template {
 		h.tray.SetTemplateIcon(icon)
 	} else {
@@ -914,7 +907,7 @@ func singleInstance(h *host) *application.SingleInstanceOptions {
 // instanceID is the single instance's id, the config dir's.
 func instanceID() string {
 	sum := sha256.Sum256([]byte(settings.Dir()))
-	return "ai.usemagpie.app.i" + hex.EncodeToString(sum[:6])
+	return "ai.lynx.gateway.app.i" + hex.EncodeToString(sum[:6])
 }
 
 // flap plays trayFlap on the tray icon, a frame every 30ms as they were
@@ -965,7 +958,7 @@ func (h *host) setBird(b []byte) {
 func panelOptions(goos, theme string) application.WebviewWindowOptions {
 	o := application.WebviewWindowOptions{
 		Name:            "panel",
-		Title:           "magpie",
+		Title:           "Lynx Gateway",
 		URL:             "/?mode=panel" + theme,
 		Width:           panelWidth,
 		Height:          520,

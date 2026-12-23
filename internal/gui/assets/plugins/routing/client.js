@@ -146,7 +146,7 @@ function routingPage(part) {
   logo.setAttribute("class", "rt-bird");
   logo.innerHTML = '<use href="#bird"/>';
   const hubSub = el("small"), chip = el("i");
-  hub.append(logo, el("b", "", "magpie"), hubSub, chip);
+  hub.append(logo, el("b", "", "Lynx"), hubSub, chip);
   const list = el("ol", "rt-accts");
   const listHold = { key: "", hs: [], t: 0, f: 0, on: false, ways: "", wayAt: 0, go: 0 }; // its room held (holdList)
   // the magpies fly over the nodes, the wires run under them
@@ -11648,7 +11648,7 @@ function routingPage(part) {
     const src = el("div", "rt-node rt-src rt-gf-src"), who = el("small", "", match.length ? match[0] + (match.length > 1 ? " …" : "") : "");
     src.append(ag, el("b", "", t("Your agent")), who);
     const hub = el("div", "rt-node rt-hub"), pill = el("i", "", sim ? how : t("Rules"));
-    hub.append(logo, el("b", "", "magpie"), pill);
+    hub.append(logo, el("b", "", "Lynx"), pill);
     const list = el("ol", "rt-gf-rows");
     const row = (no, lead, end) => {
       const li = el("li");

@@ -80,7 +80,7 @@ func dataFolderRoutes(mux *http.ServeMux, w Windows) {
 			dir := ""
 			if r.PathValue("action") == "move" {
 				if dir = in.Dir; dir == "" {
-					if dir, err = w.ChooseFolder("Choose a folder for magpie's files"); err != nil || dir == "" {
+					if dir, err = w.ChooseFolder("Choose a folder for Lynx Gateway's files"); err != nil || dir == "" {
 						break // cancelled: nothing asked
 					}
 				}

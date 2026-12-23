@@ -272,8 +272,11 @@
       loadBuiltins(),
       providers ? null : loadProviders().then(drawBody, () => {}),
     ];
-    import("./plugincounts.js").then(() => window.pmCounts.load(drawBody), () => { countsGone = true; drawBody(); });
-    if (!weekPicks) {
+    const noRankings = window.bootPrefs?.buildFlags?.pluginRankings === false;
+    const noPartners = window.bootPrefs?.buildFlags?.partners === false;
+    if (noRankings) countsGone = true;
+    else import("./plugincounts.js").then(() => window.pmCounts.load(drawBody), () => { countsGone = true; drawBody(); });
+    if (!noRankings && !weekPicks) {
       import("./pluginweek.js").then(({ picks, draw }) => {
         weekPicks = picks;
         weekDraw = draw;
@@ -283,7 +286,7 @@
         drawBody();
       });
     }
-    import("./pluginpartners.js").then(drawBody, () => {});
+    if (!noPartners) import("./pluginpartners.js").then(drawBody, () => {});
     import("./pluginglide.js").catch(() => {});
     await Promise.all(parts);
     askGit();
@@ -855,6 +858,7 @@
   };
 
   function recSection(all) {
+    if (window.bootPrefs?.buildFlags?.pluginRankings === false) return null;
     // GitHub's list too: a repository there can lead Most used or Most
     // liked, so the ranks don't move once drawn
     const p = npmAnswered && tagged && (countsGone || window.pmCounts?.answered)
@@ -1164,7 +1168,7 @@
     noteSameNames(catalog);
     const all = catalog.filter(match);
     const out = [];
-    const partners = window.pmPartners?.({ f, all: catalog, kindPick, srcPick, onlyNew, entryOf, kindOf, opens, npm, logo, actionFor, glyph, OUTL });
+    const partners = window.bootPrefs?.buildFlags?.partners === false ? null : window.pmPartners?.({ f, all: catalog, kindPick, srcPick, onlyNew, entryOf, kindOf, opens, npm, logo, actionFor, glyph, OUTL });
     if (partners) out.push(partners);
     if (!f) {
       const rec = recSection(all);

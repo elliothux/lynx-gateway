@@ -478,6 +478,9 @@ func List() ([]Key, error) {
 	if err != nil {
 		return nil, err
 	}
+	keys = slices.DeleteFunc(keys, func(k Key) bool {
+		return strings.HasPrefix(k.ID, lynxEmployeeKeyPrefix) && k.Off && k.Secret == ""
+	})
 	for i := range keys {
 		k := &keys[i]
 		if len(k.Secret) > 8 {
@@ -933,6 +936,11 @@ func Update(action string, in Change) (string, error) {
 		case "on-key", "off-key":
 			keys[i].Off = action == "off-key"
 		case "remove-key":
+			if strings.HasPrefix(keys[i].ID, lynxEmployeeKeyPrefix) {
+				// Keep the revoked identity so the next Lynx visit cannot recreate it.
+				keys[i].Off, keys[i].Secret = true, ""
+				break
+			}
 			if defaultKey {
 				k := keys[i]
 				k.Off = true

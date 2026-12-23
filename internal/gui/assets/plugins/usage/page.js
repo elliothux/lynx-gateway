@@ -5243,7 +5243,7 @@ function ledSaid(p, model) {
   return part;
 }
 
-const USAGE_TABS = [["usage", "Overview"], ["requests", "Requests"], ["sessions", "Sessions"], ["context", "Context"]];
+const USAGE_TABS = [["usage", "Overview"], ["requests", "Requests"], ...(window.bootPrefs?.buildFlags?.sessions === false ? [] : [["sessions", "Sessions"]]), ["context", "Context"]];
 let usageTab = "usage";
 try { const k = localStorage.getItem("magpie.usageTab"); if (USAGE_TABS.some(([id]) => id === k)) usageTab = k; } catch {}
 let sessAgent = "all";

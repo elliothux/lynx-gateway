@@ -33085,17 +33085,24 @@ function dateFmt(opts) {
   return f;
 }
 
+function brandText(out) {
+  if (typeof out !== "string" || (!out.includes("magpie") && !out.includes("Magpie"))) return out;
+  return out
+    .replace(/\bmagpie:\/\//g, "lynx-gateway://")
+    .replace(/(?<![a-zA-Z0-9_./-])(?:magpie|Magpie)(?![a-zA-Z0-9_./-]|:\/\/)/g, "Lynx Gateway");
+}
+
 function t(s, vars) {
   let out = I18N[locale]?.[s] ?? s;
   if (vars) for (const k in vars) out = out.split("{" + k + "}").join(vars[k]);
-  return out;
+  return brandText(out);
 }
 
 // winWord is a window's name in the reader's language. A word with a
 // window's sense of its own is kept as "window: <word>": "Daily" is a
 // day's allowance (每日), not the update channel (每日版, Axel Burks on
 // Discord).
-function winWord(s) { return I18N[locale]?.["window: " + s] ?? t(s); }
+function winWord(s) { return brandText(I18N[locale]?.["window: " + s] ?? t(s)); }
 
 // windowWords is a model's window as its tooltips say it: n tokens in all,
 // and, when smaller, prompt, the most a prompt may hold of them, which is
@@ -33114,8 +33121,8 @@ function windowWords(n, prompt) {
 // advice) reads as given.
 let noticeRes;
 function tNotice(s) {
-  if (!s || !I18N[locale]) return s;
-  if (I18N[locale][s]) return I18N[locale][s];
+  if (!s || !I18N[locale]) return brandText(s);
+  if (I18N[locale][s]) return brandText(I18N[locale][s]);
   noticeRes ??= NOTICES.map((en) => {
     const parts = en.split(/\{(\w+)\}/), names = [];
     let re = "";

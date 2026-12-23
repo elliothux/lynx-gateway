@@ -12,7 +12,7 @@ import (
 	"github.com/yetone/magpie/internal/lazyre"
 )
 
-const label = "com.yetone.magpie"
+const label = "ai.lynx.gateway"
 
 func record() string {
 	home, _ := os.UserHomeDir()

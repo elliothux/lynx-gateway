@@ -20,9 +20,9 @@ magpie.plugin("redact", (ctx) => {
   <section class="msk-card" id="maskCard"></section>
   <section class="msk-demo" id="maskDemo" data-no-pii>
     <button type="button" class="md-row" id="mdRow" aria-expanded="false" aria-controls="mdBody">
-      <span class="md-thumb" aria-hidden="true"></span>
-      <span class="md-words"><span class="md-name" data-t>How masking works</span><span class="md-sub" data-t>Little Magpie walks one request through: passwords become placeholders before it leaves, and come back on your computer with the answer</span></span>
-      <span class="md-len">0:27</span>
+      <span class="md-thumb" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.6 13.2 3.5v4.2c0 3.1-2.2 5.6-5.2 6.7-3-1.1-5.2-3.6-5.2-6.7V3.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m5.8 8.1 1.5 1.5 3-3.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="md-words"><span class="md-name" id="mdTitle">How local masking works</span><span class="md-sub" id="mdSub">Sensitive business and personal data becomes placeholders before leaving your device and is restored locally on return</span></span>
+      <span class="md-len">0:24</span>
       <svg class="md-chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <div class="md-body" id="mdBody" hidden></div>

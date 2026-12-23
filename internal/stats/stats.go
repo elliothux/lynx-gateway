@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/groupshare"
 	"github.com/yetone/magpie/internal/libshare"
 	"github.com/yetone/magpie/internal/provider"
@@ -47,6 +48,9 @@ func Host() string {
 
 // Off reports whether the user said not to send it.
 func Off() bool {
+	if !buildflags.Telemetry {
+		return true
+	}
 	for _, k := range []string{"DO_NOT_TRACK", "MAGPIE_NO_STATS"} {
 		if v := os.Getenv(k); v != "" && v != "0" && v != "false" {
 			return true
@@ -59,6 +63,9 @@ func Off() bool {
 // start, and then whenever a new day (UTC) has begun. Only releases send
 // it, unless MAGPIE_STATS_HOST is set.
 func Run(version, what string) {
+	if !buildflags.Telemetry {
+		return
+	}
 	if !update.Released(version) && os.Getenv("MAGPIE_STATS_HOST") == "" {
 		return
 	}

@@ -5,5 +5,10 @@ dist
 site
 build
 magpie.app
+Lynx Gateway.app
+/lynx-gateway
+Lynx-Gateway-*.zip
+.leandeps
+.overlay
 /*.md
 .DS_Store

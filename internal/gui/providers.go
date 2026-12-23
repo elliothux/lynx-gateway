@@ -20,6 +20,7 @@ import (
 
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/autostart"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/egress"
 	"github.com/yetone/magpie/internal/gateway"
@@ -5121,6 +5122,10 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 	// listed partners count.
 	// Those shown are no longer new (provider.NoticePartners).
 	mux.HandleFunc("POST /api/partner", func(rw http.ResponseWriter, r *http.Request) {
+		if !buildflags.Partners {
+			rw.WriteHeader(http.StatusNoContent)
+			return
+		}
 		var in struct {
 			What string
 			IDs  []string
@@ -5137,6 +5142,10 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 	// a page opened whose openings are counted (provider.CountPage): the
 	// Plugins page, where its partners are listed
 	mux.HandleFunc("POST /api/page", func(rw http.ResponseWriter, r *http.Request) {
+		if !buildflags.Partners {
+			rw.WriteHeader(http.StatusNoContent)
+			return
+		}
 		var in struct{ Page string }
 		_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in)
 		provider.CountPage(in.Page)

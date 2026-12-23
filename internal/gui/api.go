@@ -35,6 +35,7 @@ import (
 	"github.com/yetone/magpie/internal/applog"
 	"github.com/yetone/magpie/internal/autostart"
 	"github.com/yetone/magpie/internal/bark"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/codexcat"
@@ -1608,6 +1609,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		// before the first paint rather than after the settings come
 		list := builtinsState()
 		boot["featuresOff"] = builtinsOff(list)
+		boot["buildFlags"] = buildflags.BootMap()
 		// and where the gateway listens, so the sidebar's line at its foot
 		// is drawn from the start, not held back until providers has come
 		// in (#1519's read waits for the agents); only this process's own,
@@ -2147,8 +2149,10 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	importRoutes(mux)
 	usageRoutes(mux, w)
 	callerKeyRoutes(mux)
-	sessionRoutes(mux, w)
-	sessionManageRoutes(mux, w)
+	if buildflags.Sessions {
+		sessionRoutes(mux, w)
+		sessionManageRoutes(mux, w)
+	}
 	backupRoutes(mux, w)
 	dataFolderRoutes(mux, w)
 	restartRoutes(mux, w)
@@ -2157,7 +2161,9 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	httpsRoutes(mux, w)
 	uninstallRoutes(mux, w)
 	archiveRoutes(mux)
-	libraryRoutes(mux, w)
+	if buildflags.Library {
+		libraryRoutes(mux, w)
+	}
 	updateRoutes(mux, w)
 	whatsNewRoutes(mux)
 	cliBehindRoutes(mux)
@@ -2386,6 +2392,10 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			fail(rw, err)
+			return
+		}
+		if !buildflags.Telemetry && !in.Off {
+			http.Error(rw, "telemetry is disabled by build configuration", http.StatusForbidden)
 			return
 		}
 		var out struct {
@@ -2721,6 +2731,10 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	// or the working one (settings.FullContext): their lists are written
 	// again
 	mux.HandleFunc("POST /api/settings/full-context", func(rw http.ResponseWriter, r *http.Request) {
+		if buildflags.ForceDefaultWindow {
+			http.Error(rw, "context window is locked to default by build configuration", http.StatusForbidden)
+			return
+		}
 		// At, when given, is a threshold to compact at instead, in
 		// tokens: 0 is the working window again (#876)
 		// Default, with On, is Default window: each model's listed one

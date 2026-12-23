@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/yetone/magpie/internal/access"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
 )
@@ -123,9 +124,13 @@ func adminAPI() http.Handler {
 	app := http.NewServeMux()
 	providerRoutes(app, nil)
 	callerKeyRoutes(app)
-	libraryRoutes(app, nil)
+	if buildflags.Library {
+		libraryRoutes(app, nil)
+	}
 	mux := http.NewServeMux()
-	adminLibraryRoutes(mux, app)
+	if buildflags.Library {
+		adminLibraryRoutes(mux, app)
+	}
 	for _, ar := range adminRoutes {
 		mux.HandleFunc(ar.pattern, func(w http.ResponseWriter, r *http.Request) {
 			if ar.actions != nil && !slices.Contains(ar.actions, r.PathValue("action")) {

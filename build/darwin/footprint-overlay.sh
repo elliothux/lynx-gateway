@@ -14,7 +14,12 @@
 # needZeroAfterSysUnusedOS already has Go expect.
 set -eu
 dir=$1
-src="$(go env GOROOT)/src/runtime/mem_darwin.go"
+goroot="$(go env GOROOT)"
+modcache="$(go env GOMODCACHE)"
+case "$goroot" in
+  "$modcache"/*) exit 0 ;;
+esac
+src="$goroot/src/runtime/mem_darwin.go"
 mkdir -p "$dir"
 awk '
 /^func sysUnusedOS\(v unsafe.Pointer, n uintptr\) \{$/ { print; inside = 1; next }

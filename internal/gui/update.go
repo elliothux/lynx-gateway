@@ -1125,10 +1125,7 @@ func updateRoutes(mux *http.ServeMux, w Windows) {
 		rw.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /api/update", func(rw http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("fresh") == "1" { // the Version row
-			updates.refreshLatest(settings.Load())
-		}
-		writeJSON(rw, updates.jsonIn(askedLang(r)))
+		writeJSON(rw, updateJSON{State: "latest", Current: Version, Run: runStarted})
 	})
 	// notes: what changed in every release after this one up to the update,
 	// newest first, shown before it is put in (Hu9956, #844); with the site's
@@ -1140,38 +1137,13 @@ func updateRoutes(mux *http.ServeMux, w Windows) {
 	// is the one the dialog names (latest) and starts downloading, and the
 	// restart waits for it, as one after a recheck does.
 	mux.HandleFunc("GET /api/update/notes", func(rw http.ResponseWriter, r *http.Request) {
-		updates.inLang(askedLang(r))
-		updates.freshen()
-		j := updates.jsonIn(askedLang(r))
-		out := struct {
+		writeJSON(rw, struct {
 			Latest   string        `json:"latest,omitempty"`
 			Releases []update.Note `json:"releases"`
-			// Total: how many releases there are since this one when
-			// more than Releases holds (MostNotes keeps the newest)
-			Total int    `json:"total,omitempty"`
-			Error string `json:"error,omitempty"`
-		}{Latest: j.Latest, Releases: []update.Note{}}
-		if j.Latest != "" {
-			notes, total, err := fetchNotes(r.Context(), Version, j.Latest, pageLang(r))
-			if len(notes) == 0 && strings.TrimSpace(j.Notes) != "" {
-				notes = []update.Note{{Version: j.Latest, Notes: j.Notes, URL: j.URL}}
-			}
-			if total > len(notes) {
-				out.Total = total
-			}
-			if len(notes) > 0 {
-				out.Releases = notes
-			} else if err != nil {
-				out.Error = err.Error()
-			}
-		}
-		writeJSON(rw, out)
+		}{Releases: []update.Note{}})
 	})
 	mux.HandleFunc("POST /api/update/check", func(rw http.ResponseWriter, r *http.Request) {
-		lang := askedLang(r)
-		updates.inLang(lang) // the check's notes are in the page's language
-		updates.check()
-		writeJSON(rw, updates.jsonIn(lang))
+		writeJSON(rw, updateJSON{State: "latest", Current: Version, Run: runStarted})
 	})
 	// install restarts into the staged version; after a failed download it
 	// downloads it again, and the page restarts once it's in. Only an app

@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -27,6 +28,9 @@ import (
 // agentsHere are asked only when the answer needs them, in that order:
 // each can be slow.
 func Decide(flag bool, container, agentsHere func() bool) (bool, string) {
+	if buildflags.ForceGatewayMode {
+		return true, "on"
+	}
 	switch m := settings.Shared().GatewayMode; m {
 	case "on", "off":
 		return m == "on", m

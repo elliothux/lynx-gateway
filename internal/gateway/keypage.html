@@ -334,6 +334,8 @@ const STR = {
   },
 };
 const LANG = (() => {
+  const locale = new URLSearchParams(location.search).get("locale");
+  if (locale && Object.hasOwn(STR, locale)) return locale;
   for (const l of navigator.languages || [navigator.language || "en"]) {
     const s = String(l).toLowerCase();
     if (s.startsWith("zh")) return /hant|tw|hk|mo/.test(s) ? "zh-TW" : "zh";
@@ -371,7 +373,7 @@ const total = (u) => (u.input || 0) + (u.output || 0) + (u.cache_read || 0) + (u
 const when = (s) => new Date(s).toLocaleString(LANG, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 async function load(k) {
-  const res = await fetch(BASE + "/v1/magpie/me", { headers: { Authorization: "Bearer " + k }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+  const res = await fetch(BASE + "/v1/magpie/me", { headers: k ? { Authorization: "Bearer " + k } : {}, cache: "no-store", credentials: k ? "omit" : "same-origin", referrerPolicy: "no-referrer" });
   if (res.ok) return { ok: true, body: await res.json() };
   return { ok: false, status: res.status };
 }
@@ -396,7 +398,8 @@ $("form").addEventListener("submit", async (e) => {
   } catch { $("err").textContent = t("net"); $("err").hidden = false; }
   finally { $("go").disabled = false; }
 });
-$("forget").onclick = () => {
+$("forget").onclick = async () => {
+  if (!key) await fetch(BASE + "/_lynx/sign-out", { method: "POST" }).catch(() => {});
   key = ""; data = null; store.set("");
   $("once").hidden = true;
   signedOut();
@@ -455,6 +458,8 @@ function show(d) {
   // the one it called most (its vendor's name for it) is picked first
   const used = (d.topModels || []).map((s) => ids.find((id) => id === s.id || id.endsWith("/" + s.id))).find(Boolean);
   if (!ids.includes(model)) model = used || ids[0] || "";
+  $("withKey").parentElement.hidden = !key;
+  if (!key) $("withKey").checked = false;
   $("setupBlock").hidden = !!d.readOnly; $("readOnly").hidden = !d.readOnly;
   drawTabs(); drawSetup(); drawModels();
 }
@@ -641,7 +646,7 @@ function drawModels() {
       }, () => {});
   }
   const k = store.get();
-  if (!k) return signedOut();
+  if (!k && JOINING) return signedOut();
   try {
     const r = await load(k);
     if (r.ok) { key = k; return show(r.body); }

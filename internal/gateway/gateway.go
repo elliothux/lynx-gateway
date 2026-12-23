@@ -30,6 +30,7 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/awake"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/codexrelay"
 	"github.com/yetone/magpie/internal/egress"
@@ -1244,17 +1245,19 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	// and keeps macOS from App Napping the process the agents wait on (#6261)
 	defer awake.NoNap()()
 	// and, when settings say to, keeps the computer awake while agents work
-	bg.Go("awake.Keep", func() {
-		awake.Keep(ctx, func() awake.Level {
-			switch set := settings.Shared(); {
-			case !set.KeepAwake:
-				return awake.Off
-			case set.KeepAwakeDisplay:
-				return awake.Display
-			}
-			return awake.System
-		}, s.awakeState)
-	})
+	if buildflags.KeepAwake {
+		bg.Go("awake.Keep", func() {
+			awake.Keep(ctx, func() awake.Level {
+				switch set := settings.Shared(); {
+				case !set.KeepAwake:
+					return awake.Off
+				case set.KeepAwakeDisplay:
+					return awake.Display
+				}
+				return awake.System
+			}, s.awakeState)
+		})
+	}
 	// and, on Windows, serves WSL distros under NAT at Windows' address on
 	// their network (wsl.go)
 	bg.Go("serveWSL", func() { s.serveWSL(ctx, srv) })

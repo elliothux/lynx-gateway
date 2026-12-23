@@ -12,6 +12,60 @@ endif
 VERSION ?= $(or $(shell git describe --tags --always --dirty 2>/dev/null | tr -cd 'A-Za-z0-9._+-'),dev)
 LDFLAGS  = -s -w -X main.version=$(VERSION)
 TAGS     = production
+FEATURE_TAGS =
+# Compile-time feature switches (internal/buildflags). Default values match
+# upstream unless overridden via environment / make variables.
+ENABLE_LIBRARY         ?= on
+ENABLE_PARTNERS        ?= on
+ENABLE_SESSIONS        ?= on
+ENABLE_PLUGIN_RANKINGS ?= on
+ENABLE_TELEMETRY       ?= on
+DEFAULT_CHINA_MIRROR   ?= off
+FORCE_GATEWAY_MODE     ?= off
+ENABLE_KEEP_AWAKE      ?= on
+FORCE_DEFAULT_WINDOW   ?= off
+LYNX_TEAM_GATEWAY      ?= off
+
+ifeq ($(LYNX_TEAM_GATEWAY),on)
+  ENABLE_LIBRARY         = off
+  ENABLE_PARTNERS        = off
+  ENABLE_SESSIONS        = off
+  ENABLE_PLUGIN_RANKINGS = off
+  ENABLE_TELEMETRY       = off
+  DEFAULT_CHINA_MIRROR   = on
+  FORCE_GATEWAY_MODE     = on
+  ENABLE_KEEP_AWAKE      = off
+  FORCE_DEFAULT_WINDOW   = on
+endif
+
+ifeq ($(ENABLE_LIBRARY),off)
+  FEATURE_TAGS += no_library
+endif
+ifeq ($(ENABLE_PARTNERS),off)
+  FEATURE_TAGS += no_partners
+endif
+ifeq ($(ENABLE_SESSIONS),off)
+  FEATURE_TAGS += no_sessions
+endif
+ifeq ($(ENABLE_PLUGIN_RANKINGS),off)
+  FEATURE_TAGS += no_plugin_rankings
+endif
+ifeq ($(ENABLE_TELEMETRY),off)
+  FEATURE_TAGS += no_telemetry
+endif
+ifeq ($(DEFAULT_CHINA_MIRROR),on)
+  FEATURE_TAGS += china_mirror_default
+endif
+ifeq ($(FORCE_GATEWAY_MODE),on)
+  FEATURE_TAGS += force_gateway_mode
+endif
+ifeq ($(ENABLE_KEEP_AWAKE),off)
+  FEATURE_TAGS += no_keep_awake
+endif
+ifeq ($(FORCE_DEFAULT_WINDOW),on)
+  FEATURE_TAGS += force_default_window
+endif
+TAGS += $(FEATURE_TAGS)
 # Tags every build of the binary takes. grpcnotrace: sigstore's Rekor v2
 # client links gRPC, whose request tracing (golang.org/x/net/trace) renders
 # its /debug pages with html/template. A reachable template Execute calls
@@ -75,13 +129,13 @@ OVERLAY = F=$$(sh build/darwin/footprint-overlay.sh .overlay) || exit 1;
 LEANDEPS = M=$$(sh build/leandeps.sh .leandeps) || exit 1;
 
 build:
-	$(OVERLAY) go build $$F -tags "$(TAGS) $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+	$(OVERLAY) go build $$F -tags "$(TAGS) $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o lynx-gateway .
 
 cli:
-	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "nogui $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "nogui $(LEAN) $(FEATURE_TAGS)" -trimpath -ldflags="$(LDFLAGS)" -o lynx-gateway .
 
 build-release: assets-pack
-	$(OVERLAY) $(LEANDEPS) go build $$M $$F -tags "$(TAGS) packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+	$(OVERLAY) $(LEANDEPS) go build $$M $$F -tags "$(TAGS) packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o lynx-gateway .
 
 install:
 	go install -tags "$(TAGS) $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" .
@@ -106,14 +160,13 @@ test-ui:
 
 # macOS bundle: menu bar app with no Dock icon (LSUIElement).
 app: build-release
-	@rm -rf magpie.app
-	@mkdir -p magpie.app/Contents/MacOS magpie.app/Contents/Resources
-	@cp magpie magpie.app/Contents/MacOS/magpie
-	@cp build/darwin/magpie.icns magpie.app/Contents/Resources/magpie.icns
-	@cp build/darwin/Assets.car magpie.app/Contents/Resources/Assets.car
-	@cp THIRD_PARTY_NOTICES magpie.app/Contents/Resources/THIRD_PARTY_NOTICES
-	@sed 's/@VERSION@/$(VERSION)/' build/darwin/Info.plist > magpie.app/Contents/Info.plist
-	@echo "  magpie.app"
+	@rm -rf "Lynx Gateway.app"
+	@mkdir -p "Lynx Gateway.app/Contents/MacOS" "Lynx Gateway.app/Contents/Resources"
+	@cp lynx-gateway "Lynx Gateway.app/Contents/MacOS/lynx-gateway"
+	@cp build/darwin/lynx-gateway.icns "Lynx Gateway.app/Contents/Resources/lynx-gateway.icns"
+	@cp THIRD_PARTY_NOTICES "Lynx Gateway.app/Contents/Resources/THIRD_PARTY_NOTICES"
+	@sed 's/@VERSION@/$(VERSION)/' build/darwin/Info.plist > "Lynx Gateway.app/Contents/Info.plist"
+	@echo "  Lynx Gateway.app"
 
 icons:
 	@go run build/icon/gen.go tray internal/gui/tray.png

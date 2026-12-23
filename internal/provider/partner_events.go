@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/appdir"
+	"github.com/yetone/magpie/internal/buildflags"
 	"github.com/yetone/magpie/internal/settings"
 )
 
@@ -75,6 +76,9 @@ func partnerCountFile() string { return filepath.Join(appdir.Cache(), "partner-c
 // on, and what magpie is used with sent with them. internal/stats reads
 // the same switches.
 func partnerCounting() bool {
+	if !buildflags.Partners || !buildflags.Telemetry {
+		return false
+	}
 	for _, k := range []string{"DO_NOT_TRACK", "MAGPIE_NO_STATS"} {
 		if v := os.Getenv(k); v != "" && v != "0" && v != "false" {
 			return false
